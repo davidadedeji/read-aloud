@@ -66,6 +66,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
 
 .deck{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--deck);color:var(--deck-ink);
   padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.back{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--deckh,190px) + 14px);z-index:9;border:0;border-radius:999px;padding:10px 18px;background:var(--accent);color:var(--bg);font:700 14px/1 var(--ui);box-shadow:0 6px 20px rgb(0 0 0/.25);cursor:pointer}
 .deck-in{max-width:760px;margin:0 auto;display:grid;gap:10px}
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;opacity:.9;font-variant-numeric:tabular-nums;flex-wrap:wrap}
 #seek{width:100%;accent-color:#ffe26b;height:24px;margin:0;cursor:pointer}
@@ -126,6 +127,8 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
 </main>
 
 <div class="drop" id="drop" hidden>Drop your PDF to start listening</div>
+
+<button class="back" id="back" hidden>↓ Back to where I’m reading</button>
 
 <section class="deck" aria-label="Player">
   <div class="deck-in">
@@ -272,9 +275,34 @@ function buildDoc(name, pages, key, sample){
   $('#note').hidden = !sample;
   const saved = sample ? 0 : store.get('pos:' + key);
   const start = (typeof saved === 'number' && saved > 0 && saved < st.sents.length) ? saved : 0;
-  setIdx(start, true);
   if (start > 0) msg('Picked up where you left off, on page ' + st.sents[start].page + '. Press play to continue.');
   else msg('');
+  setIdx(start);
+  if (start > 0){
+    const jump = () => follow(true);
+    requestAnimationFrame(() => requestAnimationFrame(jump));
+    setTimeout(jump, 350);
+    if (document.fonts) document.fonts.ready.then(jump);
+  } else window.scrollTo(0, 0);
+}
+
+// Keep the sentence being read in view. Long distances jump instantly
+// (a long smooth scroll gets cancelled by some browsers).
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function follow(instant){
+  const cur = st.sents[st.idx];
+  if (!cur) return;
+  const r = cur.el.getBoundingClientRect(), vh = innerHeight;
+  const far = r.bottom < -vh || r.top > 2 * vh;
+  st.followUntil = Date.now() + 800;
+  cur.el.scrollIntoView({ block: 'center', behavior: (instant || far || reduced.matches) ? 'auto' : 'smooth' });
+  $('#back').hidden = true;
+}
+function checkBack(){
+  const cur = st.sents[st.idx];
+  if (!cur || Date.now() < (st.followUntil || 0)) return;
+  const r = cur.el.getBoundingClientRect(), deck = document.querySelector('.deck').offsetHeight;
+  $('#back').hidden = r.bottom > 0 && r.top < innerHeight - deck;
 }
 
 function setIdx(i, scroll){
@@ -289,7 +317,7 @@ function setIdx(i, scroll){
   st.idx = i;
   const cur = st.sents[i];
   cur.el.classList.add('on');
-  if (scroll) cur.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (scroll) follow();
   $('#seek').value = i;
   $('#page').value = cur.page;
   $('#where').textContent = 'Page ' + cur.page + ' of ' + st.pages + ' · ' + Math.round(100 * i / Math.max(1, st.sents.length - 1)) + '%';
@@ -498,6 +526,11 @@ if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.clo
 
 $('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 $('#play').addEventListener('click', toggle);
+$('#back').addEventListener('click', () => follow());
+let backRaf = 0;
+addEventListener('scroll', () => { if (!backRaf) backRaf = requestAnimationFrame(() => { backRaf = 0; checkBack(); }); }, { passive: true });
+const setDeckH = () => document.documentElement.style.setProperty('--deckh', document.querySelector('.deck').offsetHeight + 'px');
+addEventListener('resize', setDeckH); setDeckH();
 $('#prev').addEventListener('click', () => go(st.idx - 1));
 $('#next').addEventListener('click', () => go(st.idx + 1));
 $('#reader').addEventListener('click', e => { const s = e.target.closest('.s'); if (s){ go(+s.dataset.i); if (!st.playing) play(); } });

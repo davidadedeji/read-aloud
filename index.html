@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Read Aloud</title>
+<meta name="claude:search" content="A PDF reader that reads your document out loud in a natural voice. Open or drop a PDF, press play, and follow along as each sentence is highlighted. Pick a voice and speed, jump to any page or click a sentence to start there. Like an audiobook player or text-to-speech reader for PDFs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Manrope:wght@500;600;700&display=swap">
+<style>
+/* Layout: a single reading column (the "page") with a fixed listening deck docked at the bottom. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#12151b);
+  --paper:light-dark(#ffffff,#171b22);
+  --ink:light-dark(#151922,#e8ebf0);
+  --muted:light-dark(#5a6372,#9aa3b2);
+  --line:light-dark(#e2e5ea,#2a303b);
+  --deck:light-dark(#1d3fd1,#1a2766);
+  --deck-ink:#ffffff;
+  --accent:light-dark(#1d3fd1,#8aa4ff);
+  --mark:light-dark(#ffe26b,#6b5a12);
+  --mark-ink:light-dark(#151922,#fff6cf);
+  --read:light-dark(#8b93a1,#6c7584);
+  --display:"Literata",Georgia,"Times New Roman",serif;
+  --ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:90px;scroll-padding-bottom:200px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:clip}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+.bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:600 22px/1.05 var(--display);margin:0;flex:1 1 auto}
+.brand svg{flex:none;color:var(--accent)}
+.doc{font:500 13px/1.3 var(--ui);color:var(--muted);display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.open{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:var(--bg);font-weight:700;cursor:pointer}
+.open:hover{filter:brightness(1.08)}
+#file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(safe-area-inset-left,0px))}
+.col{max-width:760px;margin:0 auto}
+.note{font-size:14px;color:var(--muted);margin:0 0 20px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.note b{color:var(--ink)}
+.msg{margin:0 0 20px;padding:14px 16px;border-radius:12px;background:light-dark(#eef2ff,#1c2340);color:var(--ink);font-size:15px}
+.msg.err{background:light-dark(#fff0ee,#3a1d1a)}
+.page{padding:8px 0 28px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.page:last-child{border-bottom:0}
+.pno{font:600 13px/1 var(--ui);color:var(--muted);margin:0 0 14px}
+#reader p{font:400 19px/1.7 var(--display);margin:0 0 1em;max-width:68ch}
+#reader p.empty{font:italic 400 16px/1.5 var(--display);color:var(--muted)}
+.s{cursor:pointer;border-radius:4px;transition:background-color .15s}
+.s:hover{background:light-dark(#f0f2f6,#222833)}
+.s.done{color:var(--read)}
+.s.on{background:var(--mark);color:var(--mark-ink);box-shadow:0 0 0 3px var(--mark)}
+
+.drop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--deck) 88%,transparent);color:#fff;font:600 28px/1.2 var(--display);text-align:center;padding:24px}
+
+.deck{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--deck);color:var(--deck-ink);
+  padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.deck-in{max-width:760px;margin:0 auto;display:grid;gap:10px}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;opacity:.9;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+#seek{width:100%;accent-color:#ffe26b;height:24px;margin:0;cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctl{display:flex;align-items:center;gap:6px}
+.ib{width:44px;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,.24)}
+.ib.play{width:56px;height:56px;background:#ffe26b;color:#151922}
+.ib.play:hover{background:#fff0a8}
+.ib:disabled{opacity:.4;cursor:default}
+.opts{display:flex;gap:8px;flex:1 1 300px;flex-wrap:wrap;justify-content:flex-end}
+.opts label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:600;opacity:.95}
+.opts label.v{flex:1 1 200px;max-width:340px}
+.opts select{min-height:40px;font-size:16px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);color:#fff;padding:0 10px;width:100%}
+.opts select option,.opts select optgroup{color:#151922;background:#fff}
+.tip{font-size:13px;opacity:.85;margin:0}
+.tip a{color:#fff}
+@media(max-width:600px){
+  .brand{font-size:20px}
+  #reader p{font-size:18px}
+  .opts{justify-content:stretch;flex-basis:100%}
+  .opts label{flex:1 1 30%}
+  .opts label.v{flex-basis:100%;max-width:none}
+  .tip{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><g fill="currentColor"><rect x="2" y="11" width="3" height="6" rx="1.5"/><rect x="7.5" y="7" width="3" height="14" rx="1.5"/><rect x="13" y="3" width="3" height="22" rx="1.5"/><rect x="18.5" y="8" width="3" height="12" rx="1.5"/><rect x="24" y="12" width="3" height="4" rx="1.5"/></g></svg>
+      <span>Read Aloud<span class="doc" id="docname">Sample document</span></span>
+    </h1>
+    <label class="open" for="file">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+      Open PDF
+    </label>
+    <input type="file" id="file" accept="application/pdf,.pdf">
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <p class="note" id="note"><b>Sample text.</b> Press play to hear a voice, or open your own PDF. You can also drop a PDF anywhere on this page.</p>
+    <div class="msg" id="msg" hidden></div>
+    <article id="reader"></article>
+  </div>
+</main>
+
+<div class="drop" id="drop" hidden>Drop your PDF to start listening</div>
+
+<section class="deck" aria-label="Player">
+  <div class="deck-in">
+    <div class="meta"><span id="where">Page 1 of 2</span><span id="left">about 1 min left</span></div>
+    <input type="range" id="seek" min="0" max="0" value="0" aria-label="Position in document">
+    <div class="row">
+      <div class="ctl">
+        <button class="ib" id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button class="ib play" id="play" aria-label="Play" title="Play / pause (space)"><svg id="ico" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        <button class="ib" id="next" aria-label="Next sentence" title="Next sentence (→)"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></button>
+      </div>
+      <div class="opts">
+        <label class="v">Voice<select id="voice"></select></label>
+        <label>Speed<select id="rate">
+          <option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option>
+        </select></label>
+        <label>Page<select id="page"></select></label>
+      </div>
+    </div>
+    <p class="tip" id="tip">Microsoft neural voices via Edge-TTS. Needs an internet connection.</p>
+    <audio id="audio" preload="auto"></audio>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const audio = $('#audio');
+const st = { name:'', key:'', sents:[], cum:[], pageStart:[], idx:0, playing:false, token:0, voices:[], voice:null, rate:1, errs:0, lock:null, unlocked:false };
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem('readaloud:'+k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem('readaloud:'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+const SAMPLE = [
+  [
+    "Welcome to Read Aloud. This is a short sample so you can hear a voice before you open your own file.",
+    "Press the yellow play button, or the space bar, to start listening. The sentence being read is highlighted, and the page scrolls with it. Click any sentence to jump straight to it.",
+    "When you are ready, press Open PDF at the top, or drag a PDF from your desktop onto this page. Your document stays in your browser and is never uploaded anywhere."
+  ],
+  [
+    "The voices come from Microsoft's neural text to speech, the same voices behind the Read Aloud button in Microsoft Edge. They are free, and they sound close to a real person reading.",
+    "Pick a voice from the menu below. Ava, Andrew, Emma and Brian are good places to start in English, and there are hundreds of voices in other languages and accents.",
+    "Use the speed menu to slow down or speed up. Read Aloud remembers your voice, your speed, and where you stopped in each document, so you can close the tab and pick up later."
+  ]
+];
+
+/* ---------- text handling ---------- */
+const seg = (window.Intl && Intl.Segmenter) ? new Intl.Segmenter(undefined, {granularity:'sentence'}) : null;
+function splitSentences(t){
+  const parts = seg ? Array.from(seg.segment(t), x => x.segment) : (t.match(/[^.!?]+[.!?]+["'”’)\]]*\s*|[^.!?]+$/g) || [t]);
+  const out = [];
+  for (let p of parts){
+    p = p.trim();
+    while (p.length > 240){
+      let cut = p.lastIndexOf(', ', 220);
+      if (cut < 80) cut = p.lastIndexOf('; ', 220);
+      if (cut < 80) cut = p.lastIndexOf(' ', 220);
+      if (cut < 40) cut = 220;
+      out.push(p.slice(0, cut + 1).trim());
+      p = p.slice(cut + 1).trim();
+    }
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+function extract(items){
+  let out = '', lastY = null, lastH = 0;
+  for (const it of items){
+    if (typeof it.str !== 'string') continue;
+    const y = it.transform ? it.transform[5] : null;
+    const h = Math.abs(it.height || (it.transform ? it.transform[3] : 10)) || 10;
+    if (lastY !== null && y !== null && Math.abs(lastY - y) > Math.max(h, lastH) * 1.9 && out) out += '\n\n';
+    else if (lastY !== null && y !== null && Math.abs(lastY - y) > 1 && !/\s$/.test(out)) out += '\n';
+    out += it.str;
+    if (it.hasEOL) out += '\n';
+    if (y !== null && it.str.trim()){ lastY = y; lastH = h; }
+  }
+  return out.split(/\n{2,}/)
+    .map(p => p.replace(/(\w)-\n(\w)/g, '$1$2').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(p => p.length > 0);
+}
+
+/* ---------- rendering ---------- */
+function render(pages){
+  const reader = $('#reader');
+  reader.textContent = '';
+  st.sents = []; st.cum = []; st.pageStart = [];
+  let words = 0;
+  const frag = document.createDocumentFragment();
+  pages.forEach((paras, pi) => {
+    st.pageStart.push(st.sents.length);
+    const sec = document.createElement('section');
+    sec.className = 'page';
+    const h = document.createElement('p');
+    h.className = 'pno';
+    h.textContent = 'Page ' + (pi + 1);
+    sec.append(h);
+    if (!paras.length){
+      const e = document.createElement('p');
+      e.className = 'empty';
+      e.textContent = 'No readable text on this page.';
+      sec.append(e);
+    }
+    for (const para of paras){
+      const p = document.createElement('p');
+      for (const t of splitSentences(para)){
+        const sp = document.createElement('span');
+        sp.className = 's';
+        sp.dataset.i = st.sents.length;
+        sp.textContent = t + ' ';
+        p.append(sp);
+        st.cum.push(words);
+        words += t.split(/\s+/).length;
+        st.sents.push({ t, page: pi + 1, el: sp });
+      }
+      sec.append(p);
+    }
+    frag.append(sec);
+  });
+  st.totalWords = words;
+  reader.append(frag);
+  const ps = $('#page');
+  ps.innerHTML = pages.map((_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + ' of ' + pages.length + '</option>').join('');
+  $('#seek').max = Math.max(0, st.sents.length - 1);
+  st.pages = pages.length;
+}
+
+function buildDoc(name, pages, key, sample){
+  pause();
+  clearCache();
+  st.name = name; st.key = key; st.idx = -1;
+  render(pages);
+  $('#docname').textContent = name;
+  $('#note').hidden = !sample;
+  const saved = sample ? 0 : store.get('pos:' + key);
+  const start = (typeof saved === 'number' && saved > 0 && saved < st.sents.length) ? saved : 0;
+  setIdx(start, true);
+  if (start > 0) msg('Picked up where you left off, on page ' + st.sents[start].page + '. Press play to continue.');
+  else msg('');
+}
+
+function setIdx(i, scroll){
+  if (!st.sents.length) return;
+  i = Math.max(0, Math.min(st.sents.length - 1, i));
+  const old = st.sents[st.idx];
+  if (old) old.el.classList.remove('on');
+  // mark everything before i as read
+  const lo = Math.min(i, st.idx < 0 ? 0 : st.idx), hi = Math.max(i, st.idx < 0 ? 0 : st.idx);
+  for (let k = lo; k <= hi && k < st.sents.length; k++) st.sents[k].el.classList.toggle('done', k < i);
+  if (st.idx < 0) for (let k = 0; k < i; k++) st.sents[k].el.classList.add('done');
+  st.idx = i;
+  const cur = st.sents[i];
+  cur.el.classList.add('on');
+  if (scroll) cur.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('#seek').value = i;
+  $('#page').value = cur.page;
+  $('#where').textContent = 'Page ' + cur.page + ' of ' + st.pages + ' · ' + Math.round(100 * i / Math.max(1, st.sents.length - 1)) + '%';
+  const mins = Math.ceil((st.totalWords - st.cum[i]) / (165 * st.rate));
+  $('#left').textContent = mins < 60 ? 'about ' + mins + ' min left' : 'about ' + Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min left';
+  if (st.key && !st.key.startsWith('sample')) store.set('pos:' + st.key, i);
+}
+
+/* ---------- speech (Edge-TTS via the local server) ---------- */
+const cache = new Map();   // sentence index -> Promise<blob URL>
+function rateStr(){ const p = Math.round((st.rate - 1) * 100); return (p >= 0 ? '+' : '') + p + '%'; }
+function clearCache(){
+  for (const p of cache.values()) p.then(u => URL.revokeObjectURL(u), () => {});
+  cache.clear();
+}
+function fetchAudio(i){
+  if (!cache.has(i)){
+    const p = fetch('/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: st.sents[i].t, voice: st.voice, rate: rateStr() })
+    }).then(async r => {
+      if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); }
+      return URL.createObjectURL(await r.blob());
+    });
+    p.catch(() => cache.delete(i));
+    cache.set(i, p);
+  }
+  return cache.get(i);
+}
+function trimCache(i){
+  for (const [k, p] of cache) if (k < i - 1 || k > i + 6){ p.then(u => URL.revokeObjectURL(u), () => {}); cache.delete(k); }
+}
+
+async function speakFrom(i){
+  const tok = ++st.token;
+  audio.pause();
+  if (i >= st.sents.length){ pause(); setIdx(st.sents.length - 1); msg('Finished. Press play to listen again from the start.'); st.restart = true; return; }
+  setIdx(i, true);
+  trimCache(i);
+  const cur = fetchAudio(i);
+  for (let k = 1; k <= 3 && i + k < st.sents.length; k++) fetchAudio(i + k);
+  let url;
+  try { url = await cur; }
+  catch (e){
+    if (tok !== st.token) return;
+    if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)){ pause(); msg('Can’t reach the Read Aloud server. Check your connection (or, on your Mac, that start.command is still running), then press play.', true); return; }
+    if (/Too many/i.test(e.message)){ pause(); msg('Reading is paused for a minute because of the speed limit. Press play again shortly.', true); return; }
+    if (++st.errs > 2){ pause(); msg('The voice service isn’t responding: ' + e.message + '. Check your internet connection and press play to retry.', true); return; }
+    return speakFrom(i + 1);
+  }
+  if (tok !== st.token) return;
+  st.errs = 0;
+  st.speaking = i;
+  audio.src = url;
+  try { await audio.play(); }
+  catch (e){ if (tok === st.token){ pause(); msg('Your browser blocked audio. Press play to start.', true); } }
+}
+audio.addEventListener('ended', () => { if (st.playing && st.speaking === st.idx) speakFrom(st.idx + 1); });
+
+// A short silent clip played inside the click unlocks audio in Safari.
+function unlock(){
+  if (st.unlocked) return;
+  st.unlocked = true;
+  const n = 800, b = new ArrayBuffer(44 + n), d = new DataView(b), w = (o, s) => [...s].forEach((c, k) => d.setUint8(o + k, c.charCodeAt(0)));
+  w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true);
+  for (let k = 0; k < n; k++) d.setUint8(44 + k, 128);
+  audio.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  audio.play().catch(() => {});
+}
+
+function play(){
+  if (!st.sents.length) return;
+  if (!st.voice){ msg('Voices are still loading, or the server isn’t running. Wait a moment and press play again.', true); return; }
+  unlock();
+  if (st.restart){ st.restart = false; for (const s of st.sents) s.el.classList.remove('done'); st.idx = -1; setIdx(0); }
+  st.playing = true; st.errs = 0;
+  msg('');
+  updateBtn();
+  speakFrom(Math.max(0, st.idx));
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => st.lock = l).catch(() => {});
+}
+function pause(){
+  st.playing = false; st.token++;
+  audio.pause();
+  updateBtn();
+  if (st.lock){ st.lock.release().catch(() => {}); st.lock = null; }
+}
+function toggle(){ st.playing ? pause() : play(); }
+function go(i){
+  st.restart = false;
+  if (st.playing) speakFrom(i); else setIdx(i, true);
+}
+function updateBtn(){
+  $('#play').setAttribute('aria-label', st.playing ? 'Pause' : 'Play');
+  $('#ico').innerHTML = st.playing ? '<path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = st.playing ? 'playing' : 'paused';
+}
+if ('mediaSession' in navigator){
+  const ms = navigator.mediaSession;
+  ms.setActionHandler('play', play);
+  ms.setActionHandler('pause', pause);
+  try { ms.setActionHandler('previoustrack', () => go(st.idx - 1)); ms.setActionHandler('nexttrack', () => go(st.idx + 1)); } catch (e) {}
+}
+
+/* ---------- voices ---------- */
+const FAVOURITES = ['en-US-AvaMultilingualNeural', 'en-US-AvaNeural', 'en-US-AndrewNeural', 'en-US-EmmaNeural', 'en-US-BrianNeural', 'en-US-AriaNeural', 'en-GB-SoniaNeural'];
+function voiceLabel(v){
+  const n = v.name.slice(v.locale.length + 1).replace(/Neural$/, '').replace(/Multilingual$/, ' (multilingual)');
+  return n + ' · ' + v.locale + (v.gender ? ' · ' + v.gender.toLowerCase() : '');
+}
+async function loadVoices(){
+  let all;
+  const slow = setTimeout(() => msg('Waking up the voice server. This can take up to a minute the first time.'), 2500);
+  try {
+    const r = await fetch('/voices');
+    all = await r.json();
+    if (!r.ok) throw new Error(all.error || 'HTTP ' + r.status);
+    clearTimeout(slow);
+    if (/Waking up/.test($('#msg').textContent)) msg('');
+  } catch (e){
+    clearTimeout(slow);
+    msg(location.protocol === 'file:'
+      ? 'Open this app with start.command (or python3 server.py), not by opening index.html directly.'
+      : 'Couldn’t load voices: ' + e.message + '. Check your internet connection and reload.', true);
+    return;
+  }
+  const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  const rank = v => { const f = FAVOURITES.indexOf(v.name); return f < 0 ? 99 : f; };
+  const mine = all.filter(v => v.locale.toLowerCase().startsWith(lang)).sort((a, b) => rank(a) - rank(b) || a.locale.localeCompare(b.locale) || a.name.localeCompare(b.name));
+  const other = all.filter(v => !v.locale.toLowerCase().startsWith(lang)).sort((a, b) => a.locale.localeCompare(b.locale) || a.name.localeCompare(b.name));
+  st.voices = mine.concat(other);
+  const sel = $('#voice');
+  sel.textContent = '';
+  for (const [label, list] of [['Your language', mine], ['Other languages', other]]){
+    if (!list.length) continue;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const v of list){ const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); g.append(o); }
+    sel.append(g);
+  }
+  const saved = store.get('edgeVoice');
+  const pick = st.voices.find(v => v.name === saved) || mine[0] || st.voices[0];
+  st.voice = pick ? pick.name : null;
+  sel.value = st.voice;
+}
+
+/* ---------- opening files ---------- */
+function msg(text, err){
+  const m = $('#msg');
+  m.textContent = text || '';
+  m.hidden = !text;
+  m.classList.toggle('err', !!err);
+}
+async function openFile(file){
+  if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ msg('“' + file.name + '” isn’t a PDF. Choose a file that ends in .pdf.', true); return; }
+  const buf = await file.arrayBuffer();
+  await loadPdf(new Uint8Array(buf), file.name, file.size);
+}
+async function loadPdf(data, name, size){
+  pause();
+  if (!window.pdfjsLib){ msg('The PDF reader didn’t load. Check your internet connection and reload the page.', true); return; }
+  msg('Opening ' + name + '…');
+  let pdf;
+  try { pdf = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise; }
+  catch (e){
+    msg(e && e.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password, then open it again.' : 'Couldn’t open this PDF. The file may be damaged.', true);
+    return;
+  }
+  const pages = [];
+  let chars = 0;
+  for (let n = 1; n <= pdf.numPages; n++){
+    if (n === 1 || n % 5 === 0) msg('Reading page ' + n + ' of ' + pdf.numPages + '…');
+    try {
+      const page = await pdf.getPage(n);
+      const tc = await page.getTextContent();
+      const paras = extract(tc.items);
+      chars += paras.join('').length;
+      pages.push(paras);
+    } catch (e){ pages.push([]); }
+  }
+  if (chars < 20){
+    msg('This PDF has no selectable text. It’s probably made of scanned pages. Run it through text recognition (OCR), for example in Adobe Acrobat or Google Drive, and open it again.', true);
+    return;
+  }
+  buildDoc(name.replace(/\.pdf$/i, ''), pages, name + '|' + size + '|' + pdf.numPages, false);
+}
+
+/* ---------- wiring ---------- */
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+$('#play').addEventListener('click', toggle);
+$('#prev').addEventListener('click', () => go(st.idx - 1));
+$('#next').addEventListener('click', () => go(st.idx + 1));
+$('#reader').addEventListener('click', e => { const s = e.target.closest('.s'); if (s){ go(+s.dataset.i); if (!st.playing) play(); } });
+$('#seek').addEventListener('input', e => { st.restart = false; setIdx(+e.target.value, true); });
+$('#seek').addEventListener('change', e => { if (st.playing) speakFrom(+e.target.value); });
+$('#page').addEventListener('change', e => go(st.pageStart[+e.target.value - 1]));
+$('#rate').addEventListener('change', e => {
+  st.rate = +e.target.value; store.set('rate', st.rate);
+  clearCache();
+  if (st.playing) speakFrom(st.idx); else setIdx(st.idx);
+});
+$('#voice').addEventListener('change', e => {
+  st.voice = e.target.value;
+  store.set('edgeVoice', st.voice);
+  clearCache();
+  if (st.playing) speakFrom(st.idx);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,button') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' '){ e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(st.idx + 1); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); go(st.idx - 1); }
+});
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ dragDepth++; $('#drop').hidden = false; } });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0){ dragDepth = 0; $('#drop').hidden = true; } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.playing && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => st.lock = l).catch(() => {}); });
+
+const savedRate = store.get('rate');
+if (savedRate){ st.rate = savedRate; $('#rate').value = String(savedRate); }
+buildDoc('Sample document', SAMPLE, 'sample', true);
+loadVoices();
+window.readAloud = { loadPdf };
+}
+</script>
+</body>
+</html>

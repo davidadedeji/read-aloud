@@ -1,0 +1,13 @@
+{
+  "name": "Read Aloud",
+  "short_name": "Read Aloud",
+  "description": "Listen to your PDFs in a natural voice, online or offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d3fd1",
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

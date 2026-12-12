@@ -24,6 +24,14 @@ Leave the Terminal window open while you listen. Press Ctrl+C there to stop.
 
 ## Notes
 
-- Needs an internet connection. Each sentence's text is sent to Microsoft's speech service to be turned into audio. The PDF itself stays on your computer.
+- Needs an internet connection, unless you download the book first. Each sentence's text is sent to Microsoft's speech service to be turned into audio. The PDF itself stays on your device.
+
+## Listen offline
+
+1. Open a PDF while you're online and press **Download for offline** above the text. Keep the screen open until it reaches 100%. You can pause and resume.
+2. Downloaded books are listed under **Downloads** at the top, with Open and Remove buttons. They play with no internet, in the voice you downloaded them in.
+3. On a phone, add the site to your home screen (Safari: Share › Add to Home Screen) so the app itself opens offline.
+
+Audio takes roughly 1 MB per 6–7 minutes of listening, so a 300-page book is around 100–150 MB.
 - Scanned PDFs (pictures of pages) have no text to read. Run them through OCR first.
 - Edge-TTS uses an unofficial connection to Microsoft's service. If voices stop loading one day, update it with `.venv/bin/pip install -U edge-tts`.

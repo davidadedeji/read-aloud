@@ -6,6 +6,11 @@
 <meta name="claude:search" content="A PDF reader that reads your document out loud in a natural voice. Open or drop a PDF, press play, and follow along as each sentence is highlighted. Pick a voice and speed, jump to any page or click a sentence to start there. Like an audiobook player or text-to-speech reader for PDFs.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<meta name="theme-color" content="#1d3fd1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Read Aloud">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Manrope:wght@500;600;700&display=swap">
@@ -44,6 +49,27 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .doc{font:500 13px/1.3 var(--ui);color:var(--muted);display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .open{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:var(--bg);font-weight:700;cursor:pointer}
 .open:hover{filter:brightness(1.08)}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:700;cursor:pointer}
+.ghost:hover{background:light-dark(#f0f2f6,#222833)}
+.dl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;font-size:14px}
+.dl .stat{flex:1 1 220px;color:var(--muted)}
+.dl .stat b{color:var(--ink)}
+.dl .bar2{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}
+.dl .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.btn{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:var(--accent);color:var(--bg);font-weight:700;cursor:pointer}
+.btn.sub{background:transparent;color:var(--accent);border:1.5px solid currentColor}
+.btn.warn{background:transparent;color:light-dark(#b3261e,#ff8a80);border:1.5px solid currentColor}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:min(80vh,640px);background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+.lib-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper)}
+.lib-h h2{margin:0;font:600 20px/1.2 var(--display)}
+.lib-list{list-style:none;margin:0;padding:6px 18px 18px}
+.lib-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+.lib-list li:last-child{border-bottom:0}
+.lib-list .t{flex:1 1 220px}
+.lib-list .t b{display:block;font-size:16px;overflow-wrap:anywhere}
+.lib-list .t span{font-size:13px;color:var(--muted)}
+.lib-empty{color:var(--muted);font-size:15px;padding:18px 0 4px;margin:0}
 #file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
 main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(safe-area-inset-left,0px))}
@@ -99,6 +125,8 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
   .chips{max-width:none}
   .deck-in{gap:8px}
   .tip{display:none}
+  .ghost .lbl{display:none}
+  .ghost{padding:0 12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -110,6 +138,10 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><g fill="currentColor"><rect x="2" y="11" width="3" height="6" rx="1.5"/><rect x="7.5" y="7" width="3" height="14" rx="1.5"/><rect x="13" y="3" width="3" height="22" rx="1.5"/><rect x="18.5" y="8" width="3" height="12" rx="1.5"/><rect x="24" y="12" width="3" height="4" rx="1.5"/></g></svg>
       <span>Read Aloud<span class="doc" id="docname">Sample document</span></span>
     </h1>
+    <button class="ghost" id="libbtn" aria-label="Downloads" title="Books saved for offline listening">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>
+      <span class="lbl">Downloads</span>
+    </button>
     <label class="open" for="file">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
       Open PDF
@@ -122,9 +154,19 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
   <div class="col">
     <p class="note" id="note"><b>Sample text.</b> Press play to hear a voice, or open your own PDF. You can also drop a PDF anywhere on this page.</p>
     <div class="msg" id="msg" hidden></div>
+    <div class="dl" id="dl" hidden>
+      <div class="stat" id="dlstat"></div>
+      <button class="btn" id="dlbtn" type="button">Download for offline</button>
+      <button class="btn warn" id="dlrm" type="button" hidden>Remove download</button>
+    </div>
     <article id="reader"></article>
   </div>
 </main>
+
+<dialog id="lib" aria-labelledby="libh">
+  <div class="lib-h"><h2 id="libh">Downloads</h2><button class="btn sub" id="libclose" type="button">Close</button></div>
+  <ul class="lib-list" id="liblist"></ul>
+</dialog>
 
 <div class="drop" id="drop" hidden>Drop your PDF to start listening</div>
 
@@ -154,7 +196,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
         <button type="button" data-r="2" aria-pressed="false">2x</button>
       </div>
     </div>
-    <p class="tip" id="tip">Microsoft neural voices via Edge-TTS. Needs an internet connection.</p>
+    <p class="tip" id="tip">Microsoft neural voices via Edge-TTS. Needs internet, unless you’ve downloaded the book.</p>
     <audio id="audio" preload="auto"></audio>
   </div>
 </section>
@@ -269,8 +311,9 @@ function render(pages){
 function buildDoc(name, pages, key, sample){
   pause();
   clearCache();
-  st.name = name; st.key = key; st.idx = -1;
+  st.name = name; st.key = key; st.idx = -1; st.pagesData = pages;
   render(pages);
+  refreshDl(true);
   $('#docname').textContent = name;
   $('#note').hidden = !sample;
   const saved = sample ? 0 : store.get('pos:' + key);
@@ -344,16 +387,21 @@ function clearCache(){
   for (const p of cache.values()) p.then(u => URL.revokeObjectURL(u), () => {});
   cache.clear();
 }
+async function tts(text, voice){
+  const r = await fetch('/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voice, rate: '+0%' })
+  });
+  if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch (e) {} const err = new Error(m); err.status = r.status; throw err; }
+  return r.blob();
+}
 function fetchAudio(i){
   if (!cache.has(i)){
-    const p = fetch('/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: st.sents[i].t, voice: st.voice, rate: '+0%' })
-    }).then(async r => {
-      if (!r.ok){ let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); }
-      return URL.createObjectURL(await r.blob());
-    });
+    const key = st.key, voice = st.voice, text = st.sents[i].t;
+    const p = getSaved(key, voice, i)
+      .then(b => b || (navigator.onLine === false && st.book ? Promise.reject(new Error('Not downloaded')) : tts(text, voice)))
+      .then(b => URL.createObjectURL(b));
     p.catch(() => cache.delete(i));
     cache.set(i, p);
   }
@@ -375,6 +423,7 @@ async function speakFrom(i){
   try { url = await cur; }
   catch (e){
     if (tok !== st.token) return;
+    if (/Not downloaded/.test(e.message) || (st.book && /Failed to fetch|NetworkError|Load failed/i.test(e.message))){ pause(); msg('This part of the book isn’t downloaded yet, and you’re offline. Connect to the internet to keep listening, or press Download for offline while you’re connected.', true); return; }
     if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)){ pause(); msg('Can’t reach the Read Aloud server. Check your connection (or, on your Mac, that start.command is still running), then press play.', true); return; }
     if (/Too many/i.test(e.message)){ pause(); msg('Reading is paused for a minute because of the speed limit. Press play again shortly.', true); return; }
     if (++st.errs > 2){ pause(); msg('The voice service isn’t responding: ' + e.message + '. Check your internet connection and press play to retry.', true); return; }
@@ -475,8 +524,9 @@ async function loadVoices(){
   }
   const saved = store.get('edgeVoice');
   const pick = st.voices.find(v => v.name === saved) || mine[0] || st.voices[0];
-  st.voice = pick ? pick.name : null;
+  st.voice = (st.book && st.voices.some(v => v.name === st.book.voice)) ? st.book.voice : (pick ? pick.name : null);
   sel.value = st.voice;
+  if (st.key && !st.key.startsWith('sample')) drawDl();
 }
 
 /* ---------- opening files ---------- */
@@ -521,11 +571,192 @@ async function loadPdf(data, name, size){
   buildDoc(name.replace(/\.pdf$/i, ''), pages, name + '|' + size + '|' + pdf.numPages, false);
 }
 
+/* ---------- offline downloads ----------
+   A downloaded book = its text (books store) + one MP3 per sentence (audio store),
+   saved in IndexedDB for one voice. Playback checks there before asking the server. */
+let dbp;
+function db(){
+  return dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('readaloud', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('books'); r.result.createObjectStore('audio'); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idb(name, mode, fn){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(name, mode), req = fn(tx.objectStore(name));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+const akey = (key, voice, i) => key + '\u0001' + voice + '\u0001' + String(i).padStart(6, '0');
+const arange = (key, voice) => voice ? IDBKeyRange.bound(key + '\u0001' + voice + '\u0001', key + '\u0001' + voice + '\u0001￿') : IDBKeyRange.bound(key + '\u0001', key + '\u0001￿');
+const getBook = key => idb('books', 'readonly', s => s.get(key)).catch(() => null);
+const putBook = b => idb('books', 'readwrite', s => s.put(b, b.key));
+async function getSaved(key, voice, i){
+  if (!st.book || st.book.key !== key || st.book.voice !== voice) return null;
+  try { const v = await idb('audio', 'readonly', s => s.get(akey(key, voice, i))); return v ? new Blob([v], { type: 'audio/mpeg' }) : null; }
+  catch (e){ return null; }
+}
+const mb = n => !n ? '0 MB' : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB';
+const vname = v => { const x = st.voices.find(o => o.name === v); return x ? voiceLabel(x).split(' · ')[0] : v.replace(/^[a-z]{2,3}-[A-Z]{2,}-/, '').replace(/Neural$/, ''); };
+
+async function refreshDl(opening){
+  const bar = $('#dl');
+  if (!st.key || st.key.startsWith('sample')){ bar.hidden = true; st.book = null; return; }
+  bar.hidden = false;
+  const book = await getBook(st.key);
+  st.book = book || null;
+  if (book && opening && book.voice !== st.voice){
+    // Use the voice the book was downloaded in, so it plays offline.
+    if (!st.voices.length || st.voices.some(v => v.name === book.voice)){
+      st.voice = book.voice;
+      if (![...$('#voice').options].some(o => o.value === book.voice)){ const o = document.createElement('option'); o.value = o.textContent = book.voice; $('#voice').append(o); }
+      $('#voice').value = book.voice;
+      clearCache();
+    }
+  }
+  drawDl();
+}
+function drawDl(){
+  const b = st.book, d = st.dl, btn = $('#dlbtn'), rm = $('#dlrm'), stat = $('#dlstat');
+  if (d && d.key === st.key){
+    const pct = Math.floor(100 * d.done / d.total);
+    stat.innerHTML = '<b>Downloading… ' + pct + '%</b> · ' + d.done + ' of ' + d.total + ' sentences · ' + mb(d.bytes) + '<br>Keep this screen open until it finishes.<div class="bar2"><i style="width:' + pct + '%"></i></div>';
+    btn.textContent = 'Pause download'; btn.className = 'btn sub'; rm.hidden = true;
+    return;
+  }
+  btn.className = 'btn';
+  if (b && b.done >= b.total && b.voice === st.voice){
+    stat.innerHTML = '<b>✓ Available offline</b> · ' + mb(b.bytes) + ' · voice ' + vname(b.voice);
+    btn.hidden = true; rm.hidden = false;
+  } else if (b && b.voice === st.voice){
+    const pct = Math.floor(100 * b.done / b.total);
+    stat.innerHTML = '<b>' + pct + '% downloaded</b> · ' + mb(b.bytes) + ' · voice ' + vname(b.voice) + '<div class="bar2"><i style="width:' + pct + '%"></i></div>';
+    btn.hidden = false; btn.textContent = 'Resume download'; rm.hidden = false;
+  } else if (b){
+    stat.innerHTML = 'Downloaded in a different voice (' + vname(b.voice) + '). Switch back to that voice to listen offline, or download again in this voice.';
+    btn.hidden = false; btn.textContent = 'Download in this voice'; rm.hidden = false;
+  } else {
+    // Edge voices come out at roughly 2.5 KB per second of speech, about 165 words a minute.
+    stat.innerHTML = '<b>Listen without internet.</b> Saves this book’s audio on this device (about ' + mb(st.totalWords / 165 * 60 * 2600) + ').';
+    btn.hidden = false; btn.textContent = 'Download for offline'; rm.hidden = true;
+  }
+}
+
+async function removeDownload(key){
+  await idb('audio', 'readwrite', s => s.delete(arange(key)));
+  await idb('books', 'readwrite', s => s.delete(key));
+  if (key === st.key){ st.book = null; clearCache(); drawDl(); }
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function download(){
+  if (st.dl){ st.dl.stop = true; return; }   // pause
+  if (!st.voice){ msg('Voices are still loading. Try again in a moment.', true); return; }
+  if (navigator.onLine === false){ msg('You’re offline. Connect to the internet to download this book.', true); return; }
+  const key = st.key, voice = st.voice, sents = st.sents.map(x => x.t);
+  let book = await getBook(key);
+  if (book && book.voice !== voice){ await removeDownload(key); book = null; }
+  if (!book) book = { key, name: st.name, pages: st.pagesData, voice, total: sents.length, done: 0, bytes: 0, added: Date.now() };
+  await putBook(book);
+  st.book = book;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const have = new Set((await idb('audio', 'readonly', s => s.getAllKeys(arange(key, voice)))) || []);
+  const d = st.dl = { key, total: sents.length, done: have.size, bytes: book.bytes, stop: false, err: null };
+  drawDl();
+  let lock = null;
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {});
+  let next = 0, lastSave = 0;
+  async function worker(){
+    while (!d.stop && !d.err){
+      const i = next++;
+      if (i >= sents.length) return;
+      if (have.has(akey(key, voice, i))) continue;
+      for (let tries = 0; ; tries++){
+        try {
+          const blob = await tts(sents[i], voice);
+          const buf = await blob.arrayBuffer();
+          await idb('audio', 'readwrite', s => s.put(buf, akey(key, voice, i)));
+          d.done++; d.bytes += buf.byteLength;
+          break;
+        } catch (e){
+          if (d.stop) return;
+          if (e.status === 429){ await wait(20000); continue; }
+          if (e.name === 'QuotaExceededError' || /quota/i.test(e.message)){ d.err = 'Your device is out of storage space for downloads. Free up space or remove another download, then press Resume.'; return; }
+          if (tries >= 3){ d.err = navigator.onLine === false ? 'You went offline. Press Resume download when you’re connected again.' : 'The voice service stopped responding (' + e.message + '). Press Resume download to try again.'; return; }
+          await wait(2000 * (tries + 1));
+        }
+      }
+      if (Date.now() - lastSave > 3000){ lastSave = Date.now(); book.done = d.done; book.bytes = d.bytes; putBook(book).catch(() => {}); }
+      if (st.key === key) drawDl();
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  book.done = d.done; book.bytes = d.bytes;
+  await putBook(book).catch(() => {});
+  st.dl = null;
+  if (lock) lock.release().catch(() => {});
+  if (st.key === key){
+    st.book = book;
+    clearCache();
+    drawDl();
+    if (d.err) msg(d.err, true);
+    else if (d.done >= d.total) msg('Downloaded. “' + book.name + '” now plays without internet. Find it any time under Downloads.');
+    else msg('Download paused at ' + Math.floor(100 * d.done / d.total) + '%. Press Resume download to carry on.');
+  }
+}
+
+async function showLibrary(){
+  let books = [];
+  try { books = (await idb('books', 'readonly', s => s.getAll())) || []; } catch (e){}
+  books.sort((a, b) => (b.added || 0) - (a.added || 0));
+  const ul = $('#liblist');
+  ul.textContent = '';
+  if (!books.length){
+    const p = document.createElement('p');
+    p.className = 'lib-empty';
+    p.textContent = 'Nothing downloaded yet. Open a PDF, then press Download for offline to listen without internet.';
+    ul.append(p);
+  }
+  for (const b of books){
+    const li = document.createElement('li');
+    const t = document.createElement('div'); t.className = 't';
+    const n = document.createElement('b'); n.textContent = b.name;
+    const m = document.createElement('span');
+    const pages = b.pages.length;
+    m.textContent = (b.done >= b.total ? 'Downloaded' : Math.floor(100 * b.done / b.total) + '% downloaded') + ' · ' + pages + (pages === 1 ? ' page' : ' pages') + ' · ' + mb(b.bytes) + ' · ' + vname(b.voice);
+    t.append(n, m);
+    const open = document.createElement('button'); open.className = 'btn'; open.textContent = 'Open';
+    open.onclick = () => { $('#lib').close(); buildDoc(b.name, b.pages, b.key, false); };
+    const del = document.createElement('button'); del.className = 'btn warn'; del.textContent = 'Remove';
+    del.onclick = async () => {
+      if (!confirm('Remove the download of “' + b.name + '”? You can download it again later.')) return;
+      if (st.dl && st.dl.key === b.key){ st.dl.stop = true; await wait(300); }
+      await removeDownload(b.key); showLibrary();
+    };
+    li.append(t, open, del);
+    ul.append(li);
+  }
+  if (!$('#lib').open) $('#lib').showModal();
+}
+
 /* ---------- wiring ---------- */
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 $('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 $('#play').addEventListener('click', toggle);
+$('#dlbtn').addEventListener('click', download);
+$('#dlrm').addEventListener('click', async () => {
+  if (!confirm('Remove the offline copy of “' + st.name + '”? You can download it again later.')) return;
+  if (st.dl && st.dl.key === st.key){ st.dl.stop = true; await wait(300); }
+  removeDownload(st.key);
+});
+$('#libbtn').addEventListener('click', showLibrary);
+$('#libclose').addEventListener('click', () => $('#lib').close());
+$('#lib').addEventListener('click', e => { if (e.target === $('#lib')) $('#lib').close(); });
 $('#back').addEventListener('click', () => follow());
 let backRaf = 0;
 addEventListener('scroll', () => { if (!backRaf) backRaf = requestAnimationFrame(() => { backRaf = 0; checkBack(); }); }, { passive: true });
@@ -542,6 +773,7 @@ $('#voice').addEventListener('change', e => {
   st.voice = e.target.value;
   store.set('edgeVoice', st.voice);
   clearCache();
+  refreshDl();
   if (st.playing) speakFrom(st.idx);
 });
 document.addEventListener('keydown', e => {
@@ -566,6 +798,7 @@ if (savedRate) setRate(savedRate);
 buildDoc('Sample document', SAMPLE, 'sample', true);
 loadVoices();
 window.readAloud = { loadPdf };
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 </script>
 </body>

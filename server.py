@@ -26,7 +26,7 @@ PORT = int(os.environ.get("PORT", "8723"))
 RATE_RE = re.compile(r"^[+-]\d{1,3}%$")
 
 # Per-visitor limit so a public copy can't be used as a free bulk TTS service.
-LIMIT_CHARS_PER_MIN = int(os.environ.get("LIMIT_CHARS_PER_MIN", "20000"))
+LIMIT_CHARS_PER_MIN = int(os.environ.get("LIMIT_CHARS_PER_MIN", "60000"))
 _usage = defaultdict(deque)
 _usage_lock = threading.Lock()
 
@@ -46,6 +46,13 @@ def allow(ip, chars):
         return True
 
 _voices = None
+
+# Files the page needs to install and work offline.
+STATIC = {
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/icon-512.png": ("icon-512.png", "image/png"),
+}
 
 
 def get_voices():
@@ -85,6 +92,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self.send(200, f.read(), "text/html; charset=utf-8")
+        elif path in STATIC:
+            name, ctype = STATIC[path]
+            with open(os.path.join(HERE, name), "rb") as f:
+                self.send(200, f.read(), ctype)
         elif path == "/voices":
             try:
                 self.send(200, get_voices())

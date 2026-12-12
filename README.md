@@ -32,6 +32,6 @@ Leave the Terminal window open while you listen. Press Ctrl+C there to stop.
 2. Downloaded books are listed under **Downloads** at the top, with Open and Remove buttons. They play with no internet, in the voice you downloaded them in.
 3. On a phone, add the site to your home screen (Safari: Share › Add to Home Screen) so the app itself opens offline.
 
-Audio takes roughly 1 MB per 6–7 minutes of listening, so a 300-page book is around 100–150 MB.
+Audio takes about 20 MB per hour of listening, so a typical 300-page book (around 9 hours) is about 200 MB.
 - Scanned PDFs (pictures of pages) have no text to read. Run them through OCR first.
 - Edge-TTS uses an unofficial connection to Microsoft's service. If voices stop loading one day, update it with `.venv/bin/pip install -U edge-tts`.

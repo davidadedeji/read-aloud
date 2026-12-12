@@ -640,8 +640,8 @@ function drawDl(){
     stat.innerHTML = 'Downloaded in a different voice (' + vname(b.voice) + '). Switch back to that voice to listen offline, or download again in this voice.';
     btn.hidden = false; btn.textContent = 'Download in this voice'; rm.hidden = false;
   } else {
-    // Edge voices come out at roughly 2.5 KB per second of speech, about 165 words a minute.
-    stat.innerHTML = '<b>Listen without internet.</b> Saves this book’s audio on this device (about ' + mb(st.totalWords / 165 * 60 * 2600) + ').';
+    // Edge voices come out at 48 kbps MP3 (6 KB per second of speech), about 165 words a minute.
+    stat.innerHTML = '<b>Listen without internet.</b> Saves this book’s audio on this device (about ' + mb(st.totalWords / 165 * 60 * 6000) + ').';
     btn.hidden = false; btn.textContent = 'Download for offline'; rm.hidden = true;
   }
 }

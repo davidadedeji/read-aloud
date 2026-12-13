@@ -20,7 +20,7 @@ Leave the Terminal window open while you listen. Press Ctrl+C there to stop.
 
 - Press **Open PDF**, or drop a PDF on the page, then press play (or the space bar).
 - Click any sentence to start reading from there. The ← and → keys move one sentence back or forward.
-- Pick a voice at the bottom, and tap 1x, 1.5x, 1.75x or 2x to change speed (Shift + > and Shift + < also work, like YouTube). Your voice, speed and place in each PDF are remembered.
+- Tap the yellow speed button to step through 1x, 1.5x, 1.75x and 2x (Shift + > and Shift + < also work, like YouTube). The settings button next to it holds the voice, page and speed options. Your voice, speed and place in each PDF are remembered.
 
 ## Notes
 

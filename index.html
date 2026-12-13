@@ -43,8 +43,9 @@ button,select,input{font:inherit;color:inherit}
 
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
   padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
-.bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font:600 22px/1.05 var(--display);margin:0;flex:1 1 auto}
+.bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font:600 22px/1.05 var(--display);margin:0;flex:1 1 0;min-width:0}
+.brand>span{min-width:0}
 .brand svg{flex:none;color:var(--accent)}
 .doc{font:500 13px/1.3 var(--ui);color:var(--muted);display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .open{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:var(--bg);font-weight:700;cursor:pointer}
@@ -103,28 +104,24 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
 .ib.play{width:56px;height:56px;background:#ffe26b;color:#151922}
 .ib.play:hover{background:#fff0a8}
 .ib:disabled{opacity:.4;cursor:default}
-.opts{display:flex;gap:8px;flex:1 1 300px;flex-wrap:wrap;justify-content:flex-end}
-.opts label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:600;opacity:.95}
-.opts label.v{flex:1 1 200px;max-width:340px}
-.opts select{min-height:40px;font-size:16px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);color:#fff;padding:0 10px;width:100%}
-.opts select option,.opts select optgroup{color:#151922;background:#fff}
-.speed{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600}
-.chips{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.22);flex:1 1 auto;max-width:360px}
-.chips button{flex:1;min-height:40px;border:0;border-radius:999px;background:transparent;color:#fff;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
-.chips button:hover{background:rgba(255,255,255,.14)}
+.sp{flex:1}
+.pillbtn{min-width:64px;height:44px;padding:0 14px;border-radius:999px;border:0;background:#ffe26b;color:#151922;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
+.pillbtn:hover{background:#fff0a8}
+.sheet-b{display:grid;gap:18px;padding:18px 18px calc(22px + env(safe-area-inset-bottom,0px))}
+.fld{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.fld select{min-height:46px;font-size:16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%;font-weight:500}
+.chips{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--line)}
+.chips button{flex:1;min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--ink);font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
 .chips button[aria-pressed=true]{background:#ffe26b;color:#151922}
-.tip{font-size:13px;opacity:.85;margin:0}
-.tip a{color:#fff}
+.tip{font-size:13px;color:var(--muted);margin:0}
 @media(max-width:600px){
   .brand{font-size:20px}
   #reader p{font-size:18px}
-  .opts{justify-content:stretch;flex-basis:100%}
-  .opts{flex-wrap:nowrap}
-  .opts label{flex:1 1 0}
-  .opts label.v{flex:2.2 1 0;max-width:none}
-  .chips{max-width:none}
   .deck-in{gap:8px}
-  .tip{display:none}
+  .open .full{display:none}
+  .open{padding:0 14px}
+  .bar{gap:8px}
+  dialog.sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:85vh}
   .ghost .lbl{display:none}
   .ghost{padding:0 12px}
 }
@@ -144,7 +141,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
     </button>
     <label class="open" for="file">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
-      Open PDF
+      <span>Open<span class="full"> PDF</span></span>
     </label>
     <input type="file" id="file" accept="application/pdf,.pdf">
   </div>
@@ -168,6 +165,23 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
   <ul class="lib-list" id="liblist"></ul>
 </dialog>
 
+<dialog id="sheet" class="sheet" aria-labelledby="sheeth">
+  <div class="lib-h"><h2 id="sheeth">Listening settings</h2><button class="btn sub" id="sheetclose" type="button">Done</button></div>
+  <div class="sheet-b">
+    <label class="fld">Voice<select id="voice"></select></label>
+    <label class="fld">Go to page<select id="page"></select></label>
+    <div class="fld" role="group" aria-label="Playback speed"><span>Speed</span>
+      <div class="chips" id="rate">
+        <button type="button" data-r="1" aria-pressed="true">1x</button>
+        <button type="button" data-r="1.5" aria-pressed="false">1.5x</button>
+        <button type="button" data-r="1.75" aria-pressed="false">1.75x</button>
+        <button type="button" data-r="2" aria-pressed="false">2x</button>
+      </div>
+    </div>
+    <p class="tip" id="tip">Microsoft neural voices via Edge-TTS. Needs internet, unless you’ve downloaded the book.</p>
+  </div>
+</dialog>
+
 <div class="drop" id="drop" hidden>Drop your PDF to start listening</div>
 
 <button class="back" id="back" hidden>↓ Back to where I’m reading</button>
@@ -182,21 +196,10 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
         <button class="ib play" id="play" aria-label="Play" title="Play / pause (space)"><svg id="ico" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
         <button class="ib" id="next" aria-label="Next sentence" title="Next sentence (→)"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></button>
       </div>
-      <div class="opts">
-        <label class="v">Voice<select id="voice"></select></label>
-        <label>Page<select id="page"></select></label>
-      </div>
+      <span class="sp"></span>
+      <button class="pillbtn" id="speedpill" type="button" aria-label="Speed 1x. Tap to change" title="Speed (tap to change)">1x</button>
+      <button class="ib" id="more" type="button" aria-label="Voice, page and speed" title="Voice, page and speed"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     </div>
-    <div class="speed" role="group" aria-label="Playback speed">
-      <span>Speed</span>
-      <div class="chips" id="rate">
-        <button type="button" data-r="1" aria-pressed="true">1x</button>
-        <button type="button" data-r="1.5" aria-pressed="false">1.5x</button>
-        <button type="button" data-r="1.75" aria-pressed="false">1.75x</button>
-        <button type="button" data-r="2" aria-pressed="false">2x</button>
-      </div>
-    </div>
-    <p class="tip" id="tip">Microsoft neural voices via Edge-TTS. Needs internet, unless you’ve downloaded the book.</p>
     <audio id="audio" preload="auto"></audio>
   </div>
 </section>
@@ -221,8 +224,8 @@ const SAMPLE = [
   ],
   [
     "The voices come from Microsoft's neural text to speech, the same voices behind the Read Aloud button in Microsoft Edge. They are free, and they sound close to a real person reading.",
-    "Pick a voice from the menu below. Ava, Andrew, Emma and Brian are good places to start in English, and there are hundreds of voices in other languages and accents.",
-    "Use the speed buttons to listen at 1.5, 1.75 or 2 times normal speed. Read Aloud remembers your voice, your speed, and where you stopped in each document, so you can close the tab and pick up later."
+    "Pick a voice with the settings button at the bottom right. Ava, Andrew, Emma and Brian are good places to start in English, and there are hundreds of voices in other languages and accents.",
+    "Tap the yellow speed button to listen at 1.5, 1.75 or 2 times normal speed. Read Aloud remembers your voice, your speed, and where you stopped in each document, so you can close the tab and pick up later."
   ]
 ];
 
@@ -381,6 +384,8 @@ function setRate(r){
   audio.defaultPlaybackRate = r;
   audio.playbackRate = r;
   for (const b of document.querySelectorAll('#rate button')) b.setAttribute('aria-pressed', String(+b.dataset.r === r));
+  $('#speedpill').textContent = r + 'x';
+  $('#speedpill').setAttribute('aria-label', 'Speed ' + r + 'x. Tap to change');
   if (st.sents.length) setIdx(st.idx);
 }
 function clearCache(){
@@ -767,7 +772,11 @@ $('#next').addEventListener('click', () => go(st.idx + 1));
 $('#reader').addEventListener('click', e => { const s = e.target.closest('.s'); if (s){ go(+s.dataset.i); if (!st.playing) play(); } });
 $('#seek').addEventListener('input', e => { st.restart = false; setIdx(+e.target.value, true); });
 $('#seek').addEventListener('change', e => { if (st.playing) speakFrom(+e.target.value); });
-$('#page').addEventListener('change', e => go(st.pageStart[+e.target.value - 1]));
+$('#page').addEventListener('change', e => { go(st.pageStart[+e.target.value - 1]); $('#sheet').close(); });
+$('#speedpill').addEventListener('click', () => setRate(SPEEDS[(SPEEDS.indexOf(st.rate) + 1) % SPEEDS.length]));
+$('#more').addEventListener('click', () => $('#sheet').showModal());
+$('#sheetclose').addEventListener('click', () => $('#sheet').close());
+$('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) $('#sheet').close(); });
 $('#rate').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRate(+b.dataset.r); });
 $('#voice').addEventListener('change', e => {
   st.voice = e.target.value;

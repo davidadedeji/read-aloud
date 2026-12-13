@@ -28,7 +28,7 @@ Leave the Terminal window open while you listen. Press Ctrl+C there to stop.
 
 ## Listen offline
 
-1. Open a PDF while you're online and press **Download for offline** above the text. Keep the screen open until it reaches 100%. You can pause and resume.
+1. Open a PDF while you're online, tap the **download icon** at the top, and press **Download for offline**. Keep the screen open until it reaches 100% (progress also shows above the player). You can pause and resume.
 2. Downloaded books are listed under **Downloads** at the top, with Open and Remove buttons. They play with no internet, in the voice you downloaded them in.
 3. On a phone, add the site to your home screen (Safari: Share › Add to Home Screen) so the app itself opens offline.
 

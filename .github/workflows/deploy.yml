@@ -1,0 +1,24 @@
+# Tells Render to deploy the latest commit whenever main changes.
+# Needs a repository secret named RENDER_DEPLOY_HOOK holding the service's
+# Deploy Hook URL (Render: service > Settings > Deploy Hook). Skips if it's missing.
+name: Deploy to Render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK secret not set yet, skipping deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Render deploy started."

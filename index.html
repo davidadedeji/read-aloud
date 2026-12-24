@@ -88,6 +88,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 240px max(16px,env(sa
 .page:last-child{border-bottom:0}
 .pno{font:600 13px/1 var(--ui);color:var(--muted);margin:0 0 14px}
 #reader p{font:400 19px/1.7 var(--display);margin:0 0 1em;max-width:68ch}
+#reader p.furn{font:600 12px/1.4 var(--ui);letter-spacing:.04em;color:var(--read);margin:0 0 1em}
 #reader p.empty{font:italic 400 16px/1.5 var(--display);color:var(--muted)}
 .s{cursor:pointer;border-radius:4px;transition:background-color .15s}
 .s:hover{background:light-dark(#f0f2f6,#222833)}
@@ -265,20 +266,45 @@ function splitSentences(t){
 // first doesn't end a sentence, removing the line-break hyphen if there is one.
 const ENDS = /[.!?…:;"”’)\]]$/;
 const HYPH = /[A-Za-z]-$/;
-const joinable = (a, b) => /^[a-z]/.test(b) && (HYPH.test(a) || !ENDS.test(a));
+const joinable = (a, b) => !skipped(a) && !skipped(b) && /^[a-z]/.test(b) && (HYPH.test(a) || !ENDS.test(a));
 const glue = (a, b) => HYPH.test(a) ? a.slice(0, -1) + b : a + ' ' + b;
 // Running headers, page numbers and similar short bits at the top or bottom of a page.
-const furniture = t => /^([0-9]+|[ivxlcdm]+)$/i.test(t) || (t.split(' ').length <= 6 && !ENDS.test(t) && !/^[a-z]/.test(t));
+const furniture = t => skipped(t) || /^([0-9]+|[ivxlcdm]+)$/i.test(t);
+// Paragraphs marked with SKIP are shown faded and not read aloud.
+const SKIP = '\u001f';
+const skipped = t => t.charCodeAt(0) === 31;
+// Page numbers, and short lines that repeat at the top or bottom of several pages
+// (running headers like the book or chapter title). One-off titles are still read.
+function markFurniture(pages){
+  const norm = t => t.toLowerCase().replace(/[0-9ivxlcdm]+\s*$|^\s*[0-9ivxlcdm]+\b/gi, '').replace(/[^a-z]+/g, ' ').trim();
+  const edge = (p, i) => i < 2 || i >= p.length - 2;
+  const short = t => t.split(' ').length <= 10 && t.length <= 80 && !/[.!?…]$/.test(t);
+  const count = new Map();
+  for (const p of pages){
+    const seen = new Set();
+    p.forEach((t, i) => { if (edge(p, i) && short(t)){ const k = norm(t); if (k && !seen.has(k)){ seen.add(k); count.set(k, (count.get(k) || 0) + 1); } } });
+  }
+  const need = Math.max(3, Math.min(8, Math.ceil(pages.length * 0.1)));
+  return pages.map(p => p.map((t, i) => {
+    if (!edge(p, i) || !short(t)) return t;
+    if (/^(page\s*)?([0-9]+|[ivxlcdm]+)(\s*(of|\/)\s*[0-9]+)?$/i.test(t.trim())) return SKIP + t;
+    const k = norm(t);
+    return k && count.get(k) >= need ? SKIP + t : t;
+  }));
+}
+
+// A short line at the very top of a page with no full stop is a title or header, never the start of a sentence.
+const topTitle = t => t.split(' ').length <= 10 && !ENDS.test(t) && !HYPH.test(t) && !/^[a-z]/.test(t);
 function mend(pages){
-  pages = pages.map(p => p.slice());
+  pages = markFurniture(pages);
   for (const p of pages)
     for (let i = p.length - 1; i > 0; i--)
-      if (!furniture(p[i - 1]) && joinable(p[i - 1], p[i])){ p[i - 1] = glue(p[i - 1], p[i]); p.splice(i, 1); }
+      if (!furniture(p[i - 1]) && !(i === 1 && topTitle(p[0])) && joinable(p[i - 1], p[i])){ p[i - 1] = glue(p[i - 1], p[i]); p.splice(i, 1); }
   for (let n = 0; n < pages.length - 1; n++){
     const a = pages[n], b = pages[n + 1];
     let i = a.length - 1, j = 0;
     while (i > 0 && furniture(a[i])) i--;
-    while (j < b.length - 1 && furniture(b[j])) j++;
+    while (j < b.length - 1 && (furniture(b[j]) || (j === 0 && topTitle(b[j])))) j++;
     if (i >= 0 && j < b.length && joinable(a[i], b[j])){
       a[i] = glue(a[i], b[j]);
       b.splice(j, 1);
@@ -329,6 +355,7 @@ function render(pages){
     }
     for (const para of paras){
       const p = document.createElement('p');
+      if (skipped(para)){ p.className = 'furn'; p.textContent = para.slice(1); p.title = 'Page number or header, not read aloud'; sec.append(p); continue; }
       for (const t of splitSentences(para)){
         const sp = document.createElement('span');
         sp.className = 's';

@@ -66,12 +66,28 @@ def get_voices():
     return _voices
 
 
+# edge-tts returns 48 kbps, 24 kHz mono MP3: fixed 144-byte frames of 24 ms each.
+FRAME_BYTES, FRAME_SECONDS = 144, 0.024
+TAIL_SECONDS = 0.3   # natural pause to keep after the last word
+
+
+def trim_tail(audio, speech_end):
+    """Drop the silence Microsoft adds after the last word (up to a second)."""
+    if not speech_end or audio[:1] != b"\xff" or len(audio) % FRAME_BYTES:
+        return audio
+    frames = int((speech_end + TAIL_SECONDS) / FRAME_SECONDS) + 1
+    return audio[:frames * FRAME_BYTES]
+
+
 async def synthesize(text, voice, rate):
     audio = bytearray()
-    async for chunk in edge_tts.Communicate(text, voice, rate=rate).stream():
+    speech_end = 0
+    async for chunk in edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").stream():
         if chunk["type"] == "audio":
             audio += chunk["data"]
-    return bytes(audio)
+        elif chunk["type"] == "WordBoundary":
+            speech_end = max(speech_end, (chunk["offset"] + chunk["duration"]) / 1e7)
+    return trim_tail(bytes(audio), speech_end)
 
 
 class Handler(BaseHTTPRequestHandler):

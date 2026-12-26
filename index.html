@@ -479,8 +479,23 @@ function fetchAudio(i){
   }
   return cache.get(i);
 }
+// Keep about 45 seconds of speech loaded ahead, so a run of short sentences can't
+// use up the audio faster than the voice service makes it. A few requests at a time.
+const AHEAD_SECONDS = 45, AHEAD_MAX = 20, AHEAD_PARALLEL = 5;
+let loading = 0;
+function loadAhead(){
+  if (!st.playing) return;
+  let secs = 0;
+  for (let k = st.idx + 1; k < st.sents.length && k <= st.idx + AHEAD_MAX && secs < AHEAD_SECONDS; k++){
+    secs += st.sents[k].t.split(/\s+/).length / 2.75 / st.rate;
+    if (cache.has(k)) continue;
+    if (loading >= AHEAD_PARALLEL) return;
+    loading++;
+    fetchAudio(k).then(() => { loading--; loadAhead(); }, () => { loading--; });
+  }
+}
 function trimCache(i){
-  for (const [k, p] of cache) if (k < i - 1 || k > i + 6){ p.then(u => URL.revokeObjectURL(u), () => {}); cache.delete(k); }
+  for (const [k, p] of cache) if (k < i - 1 || k > i + AHEAD_MAX){ p.then(u => URL.revokeObjectURL(u), () => {}); cache.delete(k); }
 }
 
 async function speakFrom(i){
@@ -490,7 +505,7 @@ async function speakFrom(i){
   setIdx(i, true);
   trimCache(i);
   const cur = fetchAudio(i);
-  for (let k = 1; k <= 3 && i + k < st.sents.length; k++) fetchAudio(i + k);
+  loadAhead();
   let url;
   try { url = await cur; }
   catch (e){
